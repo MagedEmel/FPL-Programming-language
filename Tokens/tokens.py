@@ -6,7 +6,11 @@ class TokenType(Enum):
     # ----- Member 1: Keywords & Identifiers -----
     KEYWORD = auto()
     IDENTIFIER = auto()
-
+    # ----- Member 2: Data Tokens -----
+    NUMBER = auto()
+    STRING = auto()
+    BOOLEAN = auto()
+    NULL = auto()
 
 # ======================================================================
 # Member 1 section
@@ -60,3 +64,60 @@ def classify_word(word):
     if lowered in KEYWORDS:
         return TokenType.KEYWORD, lowered
     return TokenType.IDENTIFIER, lowered
+
+# ======================================================================
+# Member 2: Data Tokens
+# ======================================================================
+NUMBER_PATTERN = re.compile(r"\d+(?:\.\d+)?")
+STRING_PATTERN = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
+
+def decode_string(value):
+    content = value[1:-1]
+    escapes = {
+        "n": "\n",
+        "t": "\t",
+        '"': '"',
+        "\\": "\\"
+    }
+    result = ""
+    i = 0
+    while i < len(content):
+        if content[i] == "\\":
+            i += 1
+            if i >= len(content):
+                raise ValueError("Invalid escape sequence")
+            char = content[i]
+            if char not in escapes:
+                raise ValueError(f"Invalid escape sequence: \\{char}")
+            result += escapes[char]
+        else:
+            result += content[i]
+        i += 1
+    return result
+
+def classify_data_token(value):
+    if not isinstance(value, str):
+        raise TypeError("value must be a string")
+    
+    # Check NUMBER
+    if NUMBER_PATTERN.fullmatch(value):
+        if "." in value:
+            return TokenType.NUMBER, float(value)
+        return TokenType.NUMBER, int(value)
+    
+    # Check STRING
+    if STRING_PATTERN.fullmatch(value):
+        return TokenType.STRING, decode_string(value)
+
+    # Check BOOLEAN
+    lowered = value.lower()
+    if lowered == "true":
+        return TokenType.BOOLEAN, True
+    if lowered == "false":
+        return TokenType.BOOLEAN, False
+
+    # Check NULL
+    if lowered == "null":
+        return TokenType.NULL, None
+
+    raise ValueError(f"invalid data token: {value!r}")
